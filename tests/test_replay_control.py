@@ -30,7 +30,7 @@ class FakeClient:
     def disconnect(self) -> None:
         pass
 
-    def publish(self, topic, message, qos=0):
+    def publish(self, topic, message):
         self.messages.append((topic, json.loads(message)))
         if topic.endswith("/replay/tick"):
             self.tick_times.append(time.monotonic())
@@ -68,7 +68,6 @@ def run_replay(client: FakeClient, rows: int, speed: float, control=None) -> Non
             end_time=None,
             start_row=0,
             max_rows=rows,
-            qos=0,
             control=control,
         )
 
