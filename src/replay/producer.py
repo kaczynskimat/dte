@@ -172,10 +172,9 @@ def publish_json(
     client: mqtt.Client,
     topic: str,
     payload: dict[str, Any],
-    qos: int,
 ) -> None:
     message = json.dumps(payload, allow_nan=False, separators=(",", ":"))
-    result = client.publish(topic, message, qos=qos)
+    result = client.publish(topic, message)
     if result.rc != mqtt.MQTT_ERR_SUCCESS:
         raise RuntimeError(f"MQTT publish failed for {topic}: {result.rc}")
 
@@ -192,7 +191,6 @@ def replay(
     end_time: str | None,
     start_row: int,
     max_rows: int | None,
-    qos: int,
 ) -> None:
     if speed <= 0 or not math.isfinite(speed):
         raise ValueError("speed must be a finite number greater than zero")
@@ -222,7 +220,7 @@ def replay(
         "route": expected_route,
         "replay_start": str(selected["timestamp"].iloc[0]),
         "replay_end": str(selected["timestamp"].iloc[-1]),
-    }, qos)
+    })
 
     dataset_start = float(selected["time_unix"].iloc[0])
     real_start = time.monotonic()
@@ -236,7 +234,7 @@ def replay(
                 time.sleep(delay)
 
             for suffix, payload in build_payloads(row, sequence).items():
-                publish_json(client, f"{prefix}/{suffix}", payload, qos)
+                publish_json(client, f"{prefix}/{suffix}", payload)
             last_sequence = sequence
 
             if (sequence - start_row) % 50 == 0:
@@ -252,7 +250,7 @@ def replay(
             "replay_status": status,
             "source_file": mission_path.name,
             "last_sequence": last_sequence,
-        }, qos)
+        })
         time.sleep(0.1)
         client.loop_stop()
         client.disconnect()
@@ -271,7 +269,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--end-time")
     parser.add_argument("--start-row", type=int, default=0)
     parser.add_argument("--max-rows", type=int)
-    parser.add_argument("--qos", type=int, choices=(0, 1), default=0)
     return parser.parse_args()
 
 
@@ -289,7 +286,6 @@ def main() -> None:
         end_time=args.end_time,
         start_row=args.start_row,
         max_rows=args.max_rows,
-        qos=args.qos,
     )
 
 
