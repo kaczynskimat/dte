@@ -31,12 +31,23 @@ same ML result separately for consumers interested only in forecasting.
 The rule-based state combines independent operational dimensions into one
 state string:
 
-- operation: Boarding, Regenerating, Cruising or Idling;
+- operation: Boarding, Regenerating, HighPowerDrain, Cruising or Idling;
 - motion: Forward, Reverse or Stopped;
 - direction: Straight, TurningLeft, TurningRight or Stationary;
 - braking: ParkBrake, HaltBrake, Braking or Released;
 - energy: Consuming, Regenerating or Neutral;
 - doors, grid availability, stop/service status, occupancy and heading.
+
+The primary operation is selected in priority order: open doors mean
+`Boarding`; negative demand below -0.5 kW means `Regenerating`; positive demand
+above 120 kW while the electricity grid is available means `HighPowerDrain`;
+otherwise a moving bus is `Cruising` and a stationary bus is `Idling`. The
+120 kW threshold selects roughly the upper 6.5-9.6% of all readings across the
+training, validation and test missions. It therefore highlights unusually high
+demand without limiting the state to only the most exceptional peaks. The grid
+condition keeps this primary state relevant to electricity-grid operators.
+Independent dimensions are retained, so a bus can simultaneously be
+`HighPowerDrain`, `Forward`, `TurningLeft`, `Braking` and `Consuming`.
 
 Every `replay/tick` event marks a transition. The bridge reads the complete
 sensor state, applies the rules and replaces the derived operational state. A
