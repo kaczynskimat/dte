@@ -55,7 +55,7 @@ class InferStateTests(unittest.TestCase):
         self.assertEqual(
             state_parts({
                 "speed_kmh": 20,
-                "power_kw": 120,
+                "power_kw": 107.47,
                 "grid_available": 1,
             })[0],
             "Cruising",
@@ -63,7 +63,7 @@ class InferStateTests(unittest.TestCase):
         self.assertEqual(
             state_parts({
                 "speed_kmh": 20,
-                "power_kw": 120.1,
+                "power_kw": 107.48,
                 "grid_available": 1,
             })[0],
             "HighPowerDrain",

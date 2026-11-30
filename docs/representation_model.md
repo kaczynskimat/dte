@@ -2,10 +2,13 @@
 
 ## Purpose and users
 
-The primary users are fleet operators and energy analysts. The representation
-combines vehicle movement, passenger, braking, location and energy telemetry to
-show the current bus situation, forecast near-future power demand and identify
-behaviour that differs strongly from the learned energy profile.
+The primary users are fleet operators and energy analysts. Energy analysts use
+the ML-enriched representation to compare current power with the 10-second power
+and energy forecast and to inspect prediction anomalies. Fleet operators use the
+current movement, braking, stop, passenger and quality state. Reviewing this
+operational context together with the forecast and regeneration state can support
+retrospective coaching for more energy-efficient driving, although the prototype
+does not score drivers or generate driving recommendations.
 
 ## Entities and relations
 
@@ -40,12 +43,13 @@ state string:
 
 The primary operation is selected in priority order: open doors mean
 `Boarding`; negative demand below -0.5 kW means `Regenerating`; positive demand
-above 120 kW while the electricity grid is available means `HighPowerDrain`;
+above 107.47 kW while the electricity grid is available means `HighPowerDrain`;
 otherwise a moving bus is `Cruising` and a stationary bus is `Idling`. The
-120 kW threshold selects roughly the upper 6.5-9.6% of all readings across the
-training, validation and test missions. It therefore highlights unusually high
-demand without limiting the state to only the most exceptional peaks. The grid
-condition keeps this primary state relevant to electricity-grid operators.
+threshold is the 90th percentile of grid-available readings from the two training
+missions. Validation and replay/test data were excluded from calibration, so the
+rule identifies the upper 10% of eligible training observations without leaking
+information from later missions. The grid condition helps energy analysts
+distinguish high demand while grid supply is available.
 Independent dimensions are retained, so a bus can simultaneously be
 `HighPowerDrain`, `Forward`, `TurningLeft`, `Braking` and `Consuming`.
 

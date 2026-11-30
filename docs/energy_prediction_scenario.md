@@ -7,11 +7,16 @@ observing the bus's current electrical power to anticipating its near-future
 power demand. The forecast enriches the current bus representation with a value
 that cannot be obtained directly from a sensor.
 
-## Primary user
+## Intended users
 
 The primary user is an **energy analyst** responsible for understanding power
 demand during bus operation and identifying behaviour that differs from the
 energy patterns learned from earlier missions.
+
+A **fleet operator** primarily uses the current operational state, but can review
+movement, braking and regeneration together with the energy forecast to support
+retrospective coaching for more efficient driving. The prototype does not score
+individual drivers or generate driving recommendations.
 
 ## Context and preconditions
 
@@ -71,6 +76,10 @@ historical sensor readings. An anomaly indicates that the observed energy
 behaviour differs from the validated model; it does not by itself diagnose a
 mechanical fault.
 
+For fleet operators, the forecast can be reviewed alongside the current movement,
+braking and regeneration state to relate observed driving behaviour to short-term
+energy demand.
+
 ## Requirements
 
 | ID | Requirement | Verification |
@@ -100,3 +109,5 @@ residuals rather than from the final test mission.
 - The system uses historical replay rather than telemetry from a currently
   operating bus.
 - The model is retrained offline; it does not update itself during replay.
+- The system does not identify drivers, calculate driver-efficiency scores or
+  generate automated driving recommendations.
