@@ -36,6 +36,56 @@ class InferStateTests(unittest.TestCase):
         self.assertEqual(parts[3], "HaltBrake")
         self.assertEqual(parts[5], "Open")
 
+    def test_high_power_drain_preserves_simultaneous_dimensions(self) -> None:
+        parts = state_parts({
+            "speed_kmh": 20,
+            "power_kw": 180,
+            "grid_available": 1,
+            "steering_angle_rad": 0.1,
+            "brake_bar": 0.2,
+        })
+
+        self.assertEqual(parts[0], "HighPowerDrain")
+        self.assertEqual(parts[1], "Forward")
+        self.assertEqual(parts[2], "TurningLeft")
+        self.assertEqual(parts[3], "Braking")
+        self.assertEqual(parts[4], "Consuming")
+
+    def test_high_power_drain_threshold_and_boarding_priority(self) -> None:
+        self.assertEqual(
+            state_parts({
+                "speed_kmh": 20,
+                "power_kw": 120,
+                "grid_available": 1,
+            })[0],
+            "Cruising",
+        )
+        self.assertEqual(
+            state_parts({
+                "speed_kmh": 20,
+                "power_kw": 120.1,
+                "grid_available": 1,
+            })[0],
+            "HighPowerDrain",
+        )
+        self.assertEqual(
+            state_parts({
+                "speed_kmh": 20,
+                "power_kw": 180,
+                "grid_available": 0,
+            })[0],
+            "Cruising",
+        )
+        self.assertEqual(
+            state_parts({
+                "speed_kmh": 0,
+                "power_kw": 180,
+                "doors_open": 1,
+                "grid_available": 1,
+            })[0],
+            "Boarding",
+        )
+
     def test_turning_left_and_right(self) -> None:
         left = state_parts({"speed_kmh": 20, "steering_angle_rad": 0.1})
         right = state_parts({"speed_kmh": 20, "steering_angle_rad": -0.1})

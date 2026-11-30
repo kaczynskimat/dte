@@ -1,6 +1,7 @@
 IDLE_SPEED_THRESHOLD_KMH = 1.0
 STEERING_THRESHOLD_RAD = 0.05
 POWER_THRESHOLD_KW = 0.5
+HIGH_POWER_DRAIN_THRESHOLD_KW = 120.0
 BRAKE_PRESSURE_THRESHOLD_BAR = 0.1
 
 
@@ -159,6 +160,15 @@ def infer_state(telemetry: dict, previous_state: str | None = None) -> str:
         operation = "Boarding"
     elif power_kw < -POWER_THRESHOLD_KW:
         operation = "Regenerating"
+    elif (
+        power_kw > HIGH_POWER_DRAIN_THRESHOLD_KW
+        and _flag(
+            telemetry,
+            "grid_available",
+            "status_gridIsAvailable",
+        )
+    ):
+        operation = "HighPowerDrain"
     elif abs(speed_kmh) > IDLE_SPEED_THRESHOLD_KMH:
         operation = "Cruising"
     else:
