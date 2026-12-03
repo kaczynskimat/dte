@@ -1,6 +1,7 @@
 """Run the trained power model continuously against bus snapshots in Redis."""
 
 import argparse
+import json
 import math
 import time
 from collections import deque
@@ -53,7 +54,7 @@ ML_STATE_FIELDS = (
 )
 
 
-def parse_snapshot(state: dict[str, str]) -> tuple[int, dict[str, Any]]:
+def parse_snapshot(state: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     if "snapshot_sequence" not in state:
         raise ValueError("waiting for a complete producer snapshot")
 
@@ -242,23 +243,17 @@ def run_worker(
     )
     state_key = f"bus:{bus_id}:state"
     prediction_key = f"bus:{bus_id}:prediction"
-    last_sequence: int | None = None
+    snapshot_queue_key = f"bus:{bus_id}:ml:snapshots"
 
     while True:
         try:
-            state = client.hgetall(state_key)
-            if not state or "snapshot_sequence" not in state:
-                time.sleep(poll_interval)
+            queued = client.blpop(snapshot_queue_key, timeout=1)
+            if queued is None:
                 continue
 
-            sequence = int(state["snapshot_sequence"])
-            if sequence == last_sequence:
-                time.sleep(poll_interval)
-                continue
-
-            sequence, snapshot = parse_snapshot(state)
+            _, raw_snapshot = queued
+            sequence, snapshot = parse_snapshot(json.loads(raw_snapshot))
             prediction = engine.add_snapshot(sequence, snapshot)
-            last_sequence = sequence
 
             if engine.was_reset:
                 client.delete(prediction_key)
@@ -308,7 +303,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--redis-host", default="localhost")
     parser.add_argument("--redis-port", type=int, default=6379)
     parser.add_argument("--bus-id", default="B208")
-    parser.add_argument("--poll-interval", type=float, default=0.05)
+    parser.add_argument(
+        "--poll-interval",
+        type=float,
+        default=0.05,
+        help="retry delay after Redis or snapshot errors",
+    )
     return parser.parse_args()
 
 

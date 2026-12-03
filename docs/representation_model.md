@@ -75,6 +75,13 @@ the first tick is applied. The representation then advances once per replayed
 timestamp. The ML component reports `warming_up` until 60 consecutive situations
 are available and produces a new forecast on every subsequent tick.
 
+At each tick, the bridge also appends an immutable copy of the completed
+snapshot to the Redis list `bus:B208:ml:snapshots`. The prediction worker blocks
+on this queue and processes every snapshot in order instead of polling the
+mutable latest-state hash. This prevents fast replay or bridge delays from
+causing mixed or skipped ML inputs. The dashboard contract remains unchanged:
+it continues to read the latest representation from `bus:B208:state`.
+
 ## Machine-learning enrichment
 
 XGBoost is trained only on route-83 missions from 25 and 29 September 2021.

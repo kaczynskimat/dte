@@ -8,6 +8,7 @@ from src.state_bridge.quality import BOOLEAN_FIELDS, PERIODIC_FIELDS, PHYSICAL_R
 class FakeRedis:
     def __init__(self) -> None:
         self.hashes: dict[str, dict[str, object]] = {}
+        self.lists: dict[str, list[object]] = {}
 
     def hset(self, name, key=None, value=None, mapping=None):
         target = self.hashes.setdefault(name, {})
@@ -19,9 +20,13 @@ class FakeRedis:
     def hgetall(self, name):
         return dict(self.hashes.get(name, {}))
 
+    def rpush(self, name, value):
+        self.lists.setdefault(name, []).append(value)
+
     def delete(self, *names):
         for name in names:
             self.hashes.pop(name, None)
+            self.lists.pop(name, None)
 
 
 class Message:
@@ -83,6 +88,13 @@ class StateBridgeQualityTests(unittest.TestCase):
         self.assertEqual(state["state_transition"], "Initialized")
         self.assertEqual(state["state_changed"], 0)
 
+        queued = self.redis.lists["bus:B208:ml:snapshots"]
+        self.assertEqual(len(queued), 1)
+        snapshot = json.loads(queued[0])
+        self.assertEqual(snapshot["snapshot_sequence"], 0)
+        self.assertEqual(snapshot["timestamp"], "2021-10-05 07:00:00")
+        self.assertEqual(snapshot["quality_status"], "valid")
+
     def test_tick_reports_a_sensor_missing_from_the_snapshot(self) -> None:
         self.publish_snapshot({"latitude"})
 
@@ -93,6 +105,7 @@ class StateBridgeQualityTests(unittest.TestCase):
     def test_new_replay_clears_previous_sensor_state(self) -> None:
         self.redis.hset("bus:B208:state", mapping={"speed_kmh": 25})
         self.redis.hset("bus:B208:sensor:timestamps", "speed_kmh", 99)
+        self.redis.rpush("bus:B208:ml:snapshots", "old snapshot")
 
         self.publish(
             "replay",
@@ -104,6 +117,23 @@ class StateBridgeQualityTests(unittest.TestCase):
             self.redis.hgetall("bus:B208:sensor:timestamps"),
             {},
         )
+        self.assertNotIn("bus:B208:ml:snapshots", self.redis.lists)
+
+    def test_queued_snapshot_is_not_overwritten_by_next_sensor_message(self) -> None:
+        self.publish_snapshot()
+        self.publish(
+            "sensors/power_kw",
+            {
+                "timestamp": "2021-10-05 07:00:01",
+                "time_unix": 101,
+                "power_kw": 999,
+            },
+        )
+
+        queued = self.redis.lists["bus:B208:ml:snapshots"]
+        snapshot = json.loads(queued[0])
+        self.assertEqual(snapshot["timestamp"], "2021-10-05 07:00:00")
+        self.assertNotEqual(float(snapshot["power_kw"]), 999)
 
     def test_bridge_records_departure_transition(self) -> None:
         self.publish_snapshot(overrides={"doors_open": 1, "speed_kmh": 0})
