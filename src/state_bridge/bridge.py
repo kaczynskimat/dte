@@ -36,10 +36,11 @@ def on_message(client, userdata, msg):
         bus_id = topic_parts[1]  # grabs "B208"
         key = f"bus:{bus_id}:state"
         sensor_times_key = f"bus:{bus_id}:sensor:timestamps"
+        snapshot_queue_key = f"bus:{bus_id}:ml:snapshots"
 
         # A new replay must not inherit sensor readings from the previous run.
         if topic.endswith("/replay") and data.get("replay_status") == "running":
-            r.delete(key, sensor_times_key)
+            r.delete(key, sensor_times_key, snapshot_queue_key)
 
         r.hset(key, mapping=clean_data)
         if len(topic_parts) >= 4 and topic_parts[2] == "sensors":
@@ -70,6 +71,22 @@ def on_message(client, userdata, msg):
                 "representation_sequence": data.get("snapshot_sequence", ""),
                 **quality,
             })
+
+            # Give the ML worker an immutable, ordered copy of the completed
+            # snapshot. The dashboard continues to read the latest-state hash,
+            # while the queue prevents a fast replay from overwriting or
+            # skipping snapshots before the worker can consume them.
+            completed_snapshot = dict(telemetry)
+            completed_snapshot.update({
+                "timestamp": data.get("timestamp", ""),
+                "time_unix": data.get("time_unix", ""),
+                "snapshot_sequence": data.get("snapshot_sequence", ""),
+                "quality_status": quality["quality_status"],
+            })
+            r.rpush(
+                snapshot_queue_key,
+                json.dumps(completed_snapshot, separators=(",", ":")),
+            )
     except (
         UnicodeDecodeError,
         json.JSONDecodeError,

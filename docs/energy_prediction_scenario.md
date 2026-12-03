@@ -55,6 +55,10 @@ individual drivers or generate driving recommendations.
 - If a replay sequence or timestamp is discontinuous, the worker clears its
   history and returns to `warming_up`. This prevents a forecast from combining
   unrelated time periods.
+- Completed snapshots are delivered through an ordered Redis list rather than
+  by polling the mutable latest-state hash. A worker that briefly falls behind
+  therefore consumes the queued snapshots in order instead of mistaking a
+  missed poll for a source-data gap.
 - If a snapshot is incomplete, the worker ignores it instead of creating a
   prediction from missing required fields.
 - If Redis is temporarily unavailable, the worker keeps running and retries the
