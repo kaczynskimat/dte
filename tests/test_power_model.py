@@ -8,6 +8,8 @@ import pandas as pd
 import sklearn
 import xgboost
 
+from src.ml.drift_monitor import DriftMonitor
+
 
 PROJECT_ROOT = Path(__file__).parents[1]
 MODEL_PATH = PROJECT_ROOT / "src" / "ml" / "models" / "model.pkl"
@@ -27,6 +29,9 @@ class PowerModelTests(unittest.TestCase):
         self.assertEqual(self.artifact["history_seconds"], 60)
         self.assertEqual(self.artifact["forecast_seconds"], 10)
         self.assertGreater(self.artifact["anomaly_threshold_kw"], 0)
+        self.assertGreater(self.artifact["drift_threshold_kw"], 0)
+        self.assertEqual(self.artifact["drift_window_seconds"], 600)
+        self.assertEqual(self.artifact["drift_confirmation_seconds"], 60)
         self.assertEqual(self.artifact["sklearn_version"], sklearn.__version__)
         self.assertEqual(self.artifact["xgboost_version"], xgboost.__version__)
 
@@ -72,6 +77,18 @@ class PowerModelTests(unittest.TestCase):
         numeric_required = required - {"timestamp", "is_anomaly"}
         self.assertFalse(self.predictions[list(numeric_required)].isna().any().any())
         self.assertFalse(self.predictions["is_anomaly"].isna().any())
+
+    def test_normal_test_mission_does_not_trigger_drift(self) -> None:
+        monitor = DriftMonitor(
+            threshold_kw=self.artifact["drift_threshold_kw"],
+            window_size=self.artifact["drift_window_seconds"],
+            confirmation_windows=self.artifact["drift_confirmation_seconds"],
+        )
+        results = [
+            monitor.update(error)
+            for error in self.predictions["absolute_error_kw"]
+        ]
+        self.assertFalse(any(result["drift_detected"] for result in results))
 
     def test_target_uses_only_the_following_ten_seconds(self) -> None:
         raw = pd.read_csv(

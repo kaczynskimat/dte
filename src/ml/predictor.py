@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 import redis
 
+from src.ml.drift_monitor import DriftMonitor
 from src.ml.features import (
     CANONICAL_INPUT_COLUMNS,
     FORECAST_SECONDS,
@@ -41,6 +42,14 @@ ML_STATE_FIELDS = (
     "ml_prediction_error_kw",
     "ml_absolute_error_kw",
     "ml_is_anomaly",
+    "ml_drift_status",
+    "ml_drift_detected",
+    "ml_drift_threshold_kw",
+    "ml_drift_window_mae_kw",
+    "ml_drift_samples_collected",
+    "ml_drift_samples_required",
+    "ml_drift_confirmation_windows",
+    "ml_drift_consecutive_exceedances",
 )
 
 
@@ -70,6 +79,11 @@ class PredictionEngine:
         self.history_seconds = int(artifact["history_seconds"])
         self.forecast_seconds = int(artifact["forecast_seconds"])
         self.anomaly_threshold_kw = float(artifact["anomaly_threshold_kw"])
+        self.drift_monitor = DriftMonitor(
+            threshold_kw=float(artifact["drift_threshold_kw"]),
+            window_size=int(artifact["drift_window_seconds"]),
+            confirmation_windows=int(artifact["drift_confirmation_seconds"]),
+        )
         if self.history_seconds != HISTORY_SECONDS:
             raise ValueError("model history does not match feature engineering")
         if self.forecast_seconds != FORECAST_SECONDS:
@@ -83,6 +97,7 @@ class PredictionEngine:
         self.last_sequence: int | None = None
         self.last_timestamp: pd.Timestamp | None = None
         self.latest_evaluation: dict[str, Any] | None = None
+        self.latest_drift = self.drift_monitor.result()
         self.was_reset = False
 
     def reset(self) -> None:
@@ -90,6 +105,8 @@ class PredictionEngine:
         self.power_history.clear()
         self.pending.clear()
         self.latest_evaluation = None
+        self.drift_monitor.reset()
+        self.latest_drift = self.drift_monitor.result()
 
     @property
     def samples_collected(self) -> int:
@@ -109,14 +126,16 @@ class PredictionEngine:
                 continue
             actual = float(np.mean([powers[item] for item in future_sequences]))
             error = actual - forecast["prediction_kw"]
+            absolute_error = abs(error)
             self.latest_evaluation = {
                 "evaluated_prediction_timestamp": forecast["timestamp"],
                 "evaluated_prediction_kw": forecast["prediction_kw"],
                 "actual_mean_power_kw_next_10s": actual,
                 "prediction_error_kw": error,
-                "absolute_error_kw": abs(error),
-                "is_anomaly": int(abs(error) > self.anomaly_threshold_kw),
+                "absolute_error_kw": absolute_error,
+                "is_anomaly": int(absolute_error > self.anomaly_threshold_kw),
             }
+            self.latest_drift = self.drift_monitor.update(absolute_error)
 
     def add_snapshot(self, sequence: int, snapshot: dict[str, Any]) -> dict[str, Any] | None:
         timestamp = pd.Timestamp(snapshot["timestamp"])
@@ -159,6 +178,7 @@ class PredictionEngine:
             "history_seconds": self.history_seconds,
             "forecast_horizon_seconds": self.forecast_seconds,
             "anomaly_threshold_kw": self.anomaly_threshold_kw,
+            **self.latest_drift,
         }
         if self.latest_evaluation:
             payload.update(self.latest_evaluation)

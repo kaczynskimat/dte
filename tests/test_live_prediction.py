@@ -85,6 +85,8 @@ class LivePredictionTests(unittest.TestCase):
         self.assertIsNotNone(prediction)
         self.assertEqual(prediction["status"], "ready")
         self.assertEqual(prediction["forecast_horizon_seconds"], 10)
+        self.assertEqual(prediction["drift_status"], "warming_up")
+        self.assertEqual(prediction["drift_detected"], 0)
 
     def test_prediction_is_evaluated_after_ten_future_samples(self) -> None:
         engine = PredictionEngine(self.artifact)
@@ -102,6 +104,7 @@ class LivePredictionTests(unittest.TestCase):
             places=10,
         )
         self.assertIn("is_anomaly", latest)
+        self.assertEqual(latest["drift_samples_collected"], 1)
 
     def test_gap_resets_the_warmup_window(self) -> None:
         engine = PredictionEngine(self.artifact)

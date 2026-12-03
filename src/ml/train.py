@@ -22,6 +22,12 @@ from src.ml.features import (
     TARGET,
     build_mission_examples,
 )
+from src.ml.drift_monitor import (
+    DRIFT_CONFIRMATION_SECONDS,
+    DRIFT_PERCENTILE,
+    DRIFT_WINDOW_SECONDS,
+    calibrate_drift_threshold,
+)
 
 
 PROJECT_ROOT = Path(__file__).parents[2]
@@ -95,6 +101,7 @@ def train() -> dict:
     test_prediction = model.predict(x_test)
     validation_residuals = np.abs(y_validation.to_numpy() - validation_prediction)
     anomaly_threshold = float(np.quantile(validation_residuals, ANOMALY_PERCENTILE))
+    drift_threshold = calibrate_drift_threshold(validation_residuals)
 
     validation_persistence = x_validation["power_kw"].to_numpy()
     validation_recent_mean = x_validation["power_kw__mean_10s"].to_numpy()
@@ -135,6 +142,10 @@ def train() -> dict:
         },
         "anomaly_threshold_kw": anomaly_threshold,
         "anomaly_percentile": ANOMALY_PERCENTILE,
+        "drift_threshold_kw": drift_threshold,
+        "drift_window_seconds": DRIFT_WINDOW_SECONDS,
+        "drift_confirmation_seconds": DRIFT_CONFIRMATION_SECONDS,
+        "drift_percentile": DRIFT_PERCENTILE,
         "top_features": top_features,
     }
 
@@ -145,6 +156,9 @@ def train() -> dict:
         "history_seconds": HISTORY_SECONDS,
         "forecast_seconds": FORECAST_SECONDS,
         "anomaly_threshold_kw": anomaly_threshold,
+        "drift_threshold_kw": drift_threshold,
+        "drift_window_seconds": DRIFT_WINDOW_SECONDS,
+        "drift_confirmation_seconds": DRIFT_CONFIRMATION_SECONDS,
         "metrics": metrics,
         "sklearn_version": sklearn.__version__,
         "xgboost_version": xgboost.__version__,

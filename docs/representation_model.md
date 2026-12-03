@@ -117,12 +117,16 @@ compares every completed Redis snapshot with its original CSV row and measures
 the field match rate and bridge latency. The reproducible procedure is described
 in `docs/fidelity_validation.md`.
 
-Operational drift can be monitored through rolling forecast MAE and the rate of
-anomaly flags. A sustained increase above validation levels indicates that the
-energy relationship has changed. The safe response is to retain the warning,
-collect a new labelled period, evaluate it separately, retrain only offline and
-replace the model only after held-out validation. The model is not updated
-silently during replay.
+Operational drift is monitored through the rolling forecast MAE. The offline
+training step calculates the 99.5th percentile of the 10-minute rolling MAE on
+the validation mission. During replay, the prediction worker raises
+`possible_drift` only after the rolling MAE remains above that threshold for 60
+consecutive evaluated forecasts. A single anomaly therefore cannot trigger a
+drift warning. The safe response is to retain the warning, collect a new
+labelled period, evaluate it separately, retrain only offline and replace the
+model only after held-out validation. The model is not updated silently during
+replay. Implementation and Redis fields are described in
+`docs/drift_monitoring.md`.
 
 The main limitations are that the system replays historical data rather than a
 physical live bus, represents one bus and route, and cannot infer causal faults

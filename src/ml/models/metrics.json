@@ -52,6 +52,10 @@
   },
   "anomaly_threshold_kw": 89.10464217376742,
   "anomaly_percentile": 0.99,
+  "drift_threshold_kw": 33.2063470707248,
+  "drift_window_seconds": 600,
+  "drift_confirmation_seconds": 60,
+  "drift_percentile": 0.995,
   "top_features": [
     {
       "feature": "traction_force_n",
